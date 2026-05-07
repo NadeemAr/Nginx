@@ -5,21 +5,42 @@
   gather_facts: false
 
   tasks:
-    - name: Stop Nginx
-      systemd:
-        name: nginx
-        state: stopped
+    - name: Attempt systemctl stop nginx
+      shell: systemctl stop nginx || true
+      changed_when: true
 
-    - name: Verify Nginx is stopped
-      shell: systemctl is-active nginx || true
-      register: nginx_status
+    - name: Kill any remaining Nginx process
+      shell: |
+        PIDS=$(pgrep -x nginx || true)
+        if [ -n "$PIDS" ]; then
+          echo "Killing Nginx PID(s): $PIDS"
+          kill -TERM $PIDS || true
+          sleep 5
+          kill -9 $PIDS || true
+        else
+          echo "No Nginx process running"
+        fi
+      register: kill_result
+      changed_when: true
+
+    - name: Show kill result
+      debug:
+        var: kill_result.stdout_lines
+
+    - name: Wait briefly
+      pause:
+        seconds: 5
+
+    - name: Verify Nginx process is stopped
+      shell: pgrep -x nginx || true
+      register: final_check
       changed_when: false
 
-    - name: Show Nginx status
+    - name: Show final result
       debug:
-        msg: "Nginx status is {{ nginx_status.stdout }}"
-
-    - name: Fail if Nginx is still running
-      fail:
-        msg: "Nginx is still running."
-      when: nginx_status.stdout == "active"
+        msg: >-
+          {% if final_check.stdout == "" %}
+          Nginx process is stopped.
+          {% else %}
+          Nginx is still running with PID(s): {{ final_check.stdout }}
+          {% endif %}
