@@ -1,0 +1,26 @@
+---
+- name: Start Nginx service
+  hosts: all
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: Reset failed Nginx state
+      shell: systemctl reset-failed nginx || true
+      changed_when: false
+
+    - name: Start and enable Nginx
+      systemd:
+        name: nginx
+        state: started
+        enabled: true
+
+    - name: Verify Nginx is running
+      shell: systemctl is-active nginx
+      register: nginx_status
+      changed_when: false
+      failed_when: nginx_status.stdout != "active"
+
+    - name: Show Nginx status
+      debug:
+        msg: "Nginx is {{ nginx_status.stdout }}"
