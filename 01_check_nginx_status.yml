@@ -1,0 +1,15 @@
+---
+- name: Check Nginx status
+  hosts: all
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: Check Nginx service status
+      shell: systemctl status nginx --no-pager || true
+      register: nginx_status
+      changed_when: false
+
+    - name: Show Nginx status
+      debug:
+        var: nginx_status.stdout_lines
