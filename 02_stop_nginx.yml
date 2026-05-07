@@ -1,0 +1,25 @@
+---
+- name: Stop Nginx service
+  hosts: all
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: Stop Nginx
+      systemd:
+        name: nginx
+        state: stopped
+
+    - name: Verify Nginx is stopped
+      shell: systemctl is-active nginx || true
+      register: nginx_status
+      changed_when: false
+
+    - name: Show Nginx status
+      debug:
+        msg: "Nginx status is {{ nginx_status.stdout }}"
+
+    - name: Fail if Nginx is still running
+      fail:
+        msg: "Nginx is still running."
+      when: nginx_status.stdout == "active"
